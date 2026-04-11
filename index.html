@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Olanna Agent Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #080b14;
+      --surface:    #0e1220;
+      --surface2:   #141828;
+      --surface3:   #1a1f30;
+      --border:     rgba(255,255,255,0.07);
+      --border2:    rgba(255,255,255,0.12);
+      --accent:     #6366f1;
+      --accent-dim: rgba(99,102,241,0.18);
+      --accent-glow:rgba(99,102,241,0.35);
+      --text:       #f0f2ff;
+      --text-2:     #a0a8cc;
+      --text-3:     #555e80;
+      --green:      #22c55e; --green-bg: rgba(34,197,94,0.12);  --green-fg: #86efac;
+      --yellow:     #f59e0b; --yellow-bg:rgba(245,158,11,0.12); --yellow-fg:#fcd34d;
+      --red:        #ef4444; --red-bg:   rgba(239,68,68,0.12);  --red-fg:   #fca5a5;
+      --blue-bg:    rgba(59,130,246,0.12); --blue-fg: #93c5fd;
+      --orange-bg:  rgba(249,115,22,0.12); --orange-fg:#fdba74;
+      --radius:     14px;
+      --radius-sm:  8px;
+      --shadow:     0 4px 24px rgba(0,0,0,0.5);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px 64px;
+      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(99,102,241,0.15), transparent);
+    }
+
+    /* ── Header ───────────────────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .logo-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+      box-shadow: 0 0 20px rgba(99,102,241,0.4);
+    }
+    .logo-text {
+      font-size: 1.25rem; font-weight: 700; letter-spacing: -0.3px;
+      background: linear-gradient(135deg, #e0e7ff, #a5b4fc);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    header p { color: var(--text-3); font-size: 0.85rem; font-weight: 500; }
+
+    /* ── Agent selector ───────────────────────────────────────────────────── */
+    .agent-selector {
+      width: 100%; max-width: 680px; margin-bottom: 16px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .agent-selector label { font-size: 0.78rem; color: var(--text-3); font-weight: 500; white-space: nowrap; }
+    .agent-selector select {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border2);
+      border-radius: var(--radius-sm); padding: 9px 12px;
+      color: var(--text); font-size: 0.85rem; font-family: inherit;
+      outline: none; cursor: pointer; transition: border-color 0.2s;
+    }
+    .agent-selector select:focus { border-color: var(--accent); }
+
+    /* ── Tab bar ──────────────────────────────────────────────────────────── */
+    #tab-bar {
+      display: flex; gap: 2px; margin-bottom: 20px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 4px;
+      width: 100%; max-width: 680px;
+    }
+    .tab-btn {
+      flex: 1; padding: 10px; border: none; border-radius: 10px;
+      font-size: 0.875rem; font-weight: 600; cursor: pointer; font-family: inherit;
+      background: transparent; color: var(--text-3); transition: all 0.2s;
+      letter-spacing: -0.1px;
+    }
+    .tab-btn.active {
+      background: var(--surface3);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+
+    /* ── Section ──────────────────────────────────────────────────────────── */
+    .section { width: 100%; max-width: 680px; display: none; flex-direction: column; gap: 12px; }
+    .section.active { display: flex; }
+
+    /* ── Shared card ──────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .card-title {
+      font-size: 0.68rem; font-weight: 600; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 14px;
+    }
+
+    /* ── History panel ────────────────────────────────────────────────────── */
+    .history-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .history-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; cursor: pointer; user-select: none;
+      border-bottom: 1px solid transparent; transition: border-color 0.2s;
+    }
+    .history-header:hover { border-bottom-color: var(--border); }
+    .history-header-left { display: flex; align-items: center; gap: 8px; }
+    .history-title { font-size: 0.78rem; font-weight: 600; color: var(--text-2); }
+    .history-session { font-size: 0.7rem; color: var(--text-3); font-family: 'SF Mono','Fira Code',monospace; }
+    .history-chevron { color: var(--text-3); font-size: 0.75rem; transition: transform 0.2s; }
+    .history-chevron.open { transform: rotate(180deg); }
+    .history-body {
+      display: none; flex-direction: column; gap: 2px;
+      padding: 8px 12px 12px; max-height: 280px; overflow-y: auto;
+    }
+    .history-body.open { display: flex; }
+    .history-body::-webkit-scrollbar { width: 4px; }
+    .history-body::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 4px; }
+    .history-empty { font-size: 0.78rem; color: var(--text-3); padding: 8px 4px; text-align: center; }
+    .history-msg {
+      display: flex; gap: 10px; padding: 7px 8px; border-radius: var(--radius-sm);
+      font-size: 0.8rem; line-height: 1.45; transition: background 0.15s;
+    }
+    .history-msg:hover { background: var(--surface2); }
+    .history-msg-speaker {
+      font-size: 0.68rem; font-weight: 700; letter-spacing: 0.5px;
+      white-space: nowrap; padding-top: 1px; min-width: 40px;
+    }
+    .history-msg-speaker.user  { color: #818cf8; }
+    .history-msg-speaker.agent { color: #34d399; }
+    .history-msg-text { flex: 1; color: var(--text-2); }
+    .history-msg-time { font-size: 0.68rem; color: var(--text-3); white-space: nowrap; padding-top: 1px; }
+
+    /* ══════════════════════════════════════════════════════════════════════
+       VOICE SECTION
+    ══════════════════════════════════════════════════════════════════════ */
+
+    /* WS url */
+    #ws-config { display: flex; gap: 8px; }
+    #ws-url {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 9px 13px;
+      color: var(--text-2); font-size: 0.78rem; font-family: 'SF Mono', 'Fira Code', monospace;
+      outline: none; transition: border-color 0.2s;
+    }
+    #ws-url:focus { border-color: var(--accent); color: var(--text); }
+
+    /* Agent card */
+    #agent-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px 24px 28px;
+      display: flex; flex-direction: column; align-items: center; gap: 18px;
+      position: relative; overflow: hidden;
+    }
+    #agent-card::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 40% at 50% 0%, rgba(99,102,241,0.08), transparent);
+      pointer-events: none;
+    }
+
+    #avatar-wrap {
+      position: relative; width: 96px; height: 96px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #avatar-icon {
+      width: 76px; height: 76px; border-radius: 50%;
+      background: linear-gradient(135deg, #4f52c8, #7c3aed);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; z-index: 1; position: relative;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 8px 32px rgba(99,102,241,0.4);
+    }
+    .ring {
+      position: absolute; border-radius: 50%;
+      border: 1.5px solid rgba(99,102,241,0.3);
+      animation: expandRing 2.4s ease-out infinite;
+    }
+    .ring:nth-child(1) { width: 84px; height: 84px; animation-delay: 0s; }
+    .ring:nth-child(2) { width: 84px; height: 84px; animation-delay: 0.8s; }
+    .ring:nth-child(3) { width: 84px; height: 84px; animation-delay: 1.6s; }
+    .ring.hidden { display: none; }
+    @keyframes expandRing {
+      0%   { transform: scale(1);    opacity: 0.7; }
+      100% { transform: scale(2.1);  opacity: 0; }
+    }
+
+    .agent-info { text-align: center; }
+    #agent-name { font-size: 1.05rem; font-weight: 700; color: var(--text); letter-spacing: -0.2px; }
+    #agent-role { font-size: 0.78rem; color: var(--text-3); margin-top: 3px; font-weight: 500; }
+
+    /* State badge */
+    #state-badge {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 16px; border-radius: 20px; font-size: 0.8rem; font-weight: 500;
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text-2);
+    }
+    #state-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--text-3); flex-shrink: 0; transition: background 0.3s;
+    }
+    #state-dot.idle       { background: var(--text-3); }
+    #state-dot.connecting { background: var(--yellow); animation: blink 0.7s infinite; }
+    #state-dot.listening  { background: var(--green); }
+    #state-dot.capturing  { background: var(--red); animation: blink 0.5s infinite; }
+    #state-dot.processing { background: var(--yellow); animation: blink 0.4s infinite; }
+    #state-dot.speaking   { background: var(--accent); animation: blink 0.9s infinite; }
+    @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.25; } }
+
+    /* Mic bars */
+    #mic-level { display: flex; align-items: flex-end; gap: 3px; height: 22px; visibility: hidden; }
+    #mic-level.active { visibility: visible; }
+    .bar { width: 3px; border-radius: 2px; background: var(--red); transition: height 0.07s ease; }
+
+    /* Call button */
+    #btn-call {
+      padding: 13px 52px; border: none; border-radius: 30px;
+      font-size: 0.95rem; font-weight: 700; cursor: pointer; font-family: inherit;
+      transition: transform 0.12s, box-shadow 0.2s, background 0.25s;
+      letter-spacing: -0.1px;
+    }
+    #btn-call.call {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(34,197,94,0.35);
+    }
+    #btn-call.hang {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(239,68,68,0.35);
+    }
+    #btn-call:active { transform: scale(0.95); }
+
+    /* Voice conversation log */
+    #voice-log {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      min-height: 200px; max-height: 320px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 8px;
+      scroll-behavior: smooth;
+    }
+    #voice-log::-webkit-scrollbar { width: 4px; }
+    #voice-log::-webkit-scrollbar-track { background: transparent; }
+    #voice-log::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 4px; }
+
+    /* Bubbles */
+    .bubble {
+      max-width: 80%; padding: 9px 13px; border-radius: 12px;
+      font-size: 0.875rem; line-height: 1.55; word-break: break-word;
+      animation: fadeUp 0.2s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #3730a3, #4f46e5);
+      color: #e0e7ff;
+      border-bottom-right-radius: 4px;
+    }
+    .bubble.transcription {
+      align-self: flex-end;
+      background: var(--surface3);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+      border-bottom-right-radius: 4px;
+      font-style: italic;
+      font-size: 0.82rem;
+    }
+    .bubble.transcription::before {
+      content: '🎤 ';
+      font-style: normal;
+    }
+    .bubble.agent {
+      align-self: flex-start;
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble.system {
+      align-self: center;
+      background: transparent;
+      color: var(--text-3);
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 4px 10px;
+    }
+    .bubble.error {
+      align-self: center;
+      background: var(--red-bg);
+      color: var(--red-fg);
+      font-size: 0.8rem;
+      border: 1px solid rgba(239,68,68,0.2);
+      border-radius: var(--radius-sm);
+      max-width: 100%;
+    }
+
+    /* Demo data panel */
+    .demo-data-panel { overflow: hidden; }
+    .order-row {
+      display: flex; gap: 8px; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+    .order-row:last-child { border-bottom: none; }
+    .order-id   { color: var(--accent); font-weight: 700; min-width: 48px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+    .order-prod { flex: 1; color: var(--text-2); }
+    .order-cust { color: var(--text-3); font-size: 0.72rem; min-width: 90px; }
+
+    /* Try saying */
+    #voice-suggestions {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    #voice-suggestions h4 {
+      font-size: 0.68rem; font-weight: 600; color: var(--text-3);
+      text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 10px;
+    }
+    #voice-suggestions ul { padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    #voice-suggestions li {
+      font-size: 0.82rem; color: var(--text-2);
+      padding: 7px 12px; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      cursor: pointer; transition: border-color 0.15s, color 0.15s;
+    }
+    #voice-suggestions li:hover { border-color: var(--accent); color: var(--text); }
+    #voice-suggestions li::before { content: '💬 '; }
+
+    /* ══════════════════════════════════════════════════════════════════════
+       CHAT SECTION
+    ══════════════════════════════════════════════════════════════════════ */
+    #chat-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2px;
+    }
+    #chat-session-id { font-size: 0.72rem; color: var(--text-3); font-weight: 500; }
+    #btn-new-chat {
+      padding: 5px 12px; border: 1px solid var(--border2);
+      border-radius: var(--radius-sm); background: transparent;
+      color: var(--text-3); font-size: 0.75rem; font-weight: 600;
+      font-family: inherit; cursor: pointer; transition: all 0.2s;
+    }
+    #btn-new-chat:hover { border-color: var(--accent); color: var(--accent); }
+
+    #chat-messages {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+      min-height: 340px; max-height: 460px;
+      overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+      scroll-behavior: smooth;
+    }
+    #chat-messages::-webkit-scrollbar { width: 4px; }
+    #chat-messages::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 4px; }
+
+    /* Typing indicator */
+    .typing-indicator {
+      align-self: flex-start; display: flex; gap: 5px; align-items: center;
+      padding: 11px 15px; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 12px; border-bottom-left-radius: 4px;
+    }
+    .typing-indicator span {
+      width: 5px; height: 5px; border-radius: 50%; background: var(--text-3);
+      animation: typingDot 1.3s infinite;
+    }
+    .typing-indicator span:nth-child(2) { animation-delay: 0.18s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes typingDot {
+      0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
+      30% { opacity: 1; transform: translateY(-3px); }
+    }
+
+    /* Structured response cards */
+    .resp-card {
+      align-self: flex-start; width: 100%; max-width: 94%;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 12px; border-bottom-left-radius: 4px;
+      overflow: hidden; font-size: 0.85rem; animation: fadeUp 0.2s ease;
+    }
+    .resp-card-header {
+      padding: 10px 14px; background: var(--accent-dim);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.68rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 1.2px; color: var(--accent);
+    }
+    .resp-card-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; }
+
+    /* Order detail */
+    .order-detail-header { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
+    .order-detail-id     { font-size: 1rem; font-weight: 700; color: var(--accent); }
+    .order-detail-product{ flex: 1; font-weight: 600; color: var(--text); }
+    .order-detail-row    { display: flex; gap: 6px; align-items: center; font-size: 0.8rem; color: var(--text-2); }
+    .order-detail-label  { color: var(--text-3); min-width: 96px; font-weight: 500; }
+
+    /* Order list */
+    .order-list-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.82rem;
+    }
+    .order-list-item:last-child { border-bottom: none; }
+    .oli-id      { color: var(--accent); font-weight: 700; min-width: 46px; }
+    .oli-product { flex: 1; color: var(--text); }
+    .oli-date    { color: var(--text-3); font-size: 0.74rem; }
+    .oli-total   { color: var(--text-2); font-size: 0.8rem; min-width: 60px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* Product grid */
+    .product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 420px) { .product-grid { grid-template-columns: 1fr; } }
+    .product-item {
+      background: var(--surface3); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 11px 13px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .product-item-id    { font-size: 0.67rem; color: var(--accent); font-weight: 600; }
+    .product-item-name  { font-size: 0.84rem; font-weight: 600; color: var(--text); line-height: 1.3; }
+    .product-item-cat   { font-size: 0.7rem; color: var(--text-3); }
+    .product-item-price { font-size: 0.9rem; font-weight: 700; color: var(--text); margin-top: 3px; }
+    .product-item-stock { font-size: 0.7rem; }
+    .product-item-desc  { font-size: 0.72rem; color: var(--text-3); line-height: 1.45; margin-top: 2px; }
+
+    /* Confirmation cards */
+    .confirm-card {
+      align-self: flex-start; max-width: 94%; border-radius: 12px;
+      border-bottom-left-radius: 4px; overflow: hidden;
+      font-size: 0.85rem; animation: fadeUp 0.2s ease;
+    }
+    .confirm-card.success { background: rgba(22,163,74,0.1); border: 1px solid rgba(34,197,94,0.25); }
+    .confirm-card.failure { background: var(--red-bg); border: 1px solid rgba(239,68,68,0.2); }
+    .confirm-card-header {
+      padding: 9px 14px; font-size: 0.68rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1.2px;
+    }
+    .confirm-card.success .confirm-card-header { background: rgba(22,163,74,0.15); color: var(--green-fg); }
+    .confirm-card.failure .confirm-card-header { background: rgba(239,68,68,0.15); color: var(--red-fg); }
+    .confirm-card-body { padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); }
+
+    /* Badges */
+    .badge {
+      padding: 2px 9px; border-radius: 20px; font-size: 0.68rem;
+      font-weight: 700; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.3px;
+    }
+    .badge-SHIPPED    { background: var(--blue-bg);   color: var(--blue-fg); }
+    .badge-PROCESSING { background: var(--yellow-bg); color: var(--yellow-fg); }
+    .badge-DELIVERED  { background: var(--green-bg);  color: var(--green-fg); }
+    .badge-CANCELLED  { background: var(--red-bg);    color: var(--red-fg); }
+    .badge-PENDING    { background: var(--orange-bg); color: var(--orange-fg); }
+    .badge-stock-ok   { background: var(--green-bg);  color: var(--green-fg); }
+    .badge-stock-low  { background: var(--yellow-bg); color: var(--yellow-fg); }
+    .badge-stock-out  { background: var(--red-bg);    color: var(--red-fg); }
+
+    /* Suggestion chips */
+    #chat-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      padding: 6px 13px; border: 1px solid var(--border);
+      border-radius: 20px; background: var(--surface);
+      color: var(--text-2); font-size: 0.78rem; font-weight: 500;
+      cursor: pointer; font-family: inherit;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--text); background: var(--accent-dim); }
+
+    /* Input bar */
+    #chat-input-bar { display: flex; gap: 8px; align-items: flex-end; }
+    #chat-input {
+      flex: 1; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 11px 14px;
+      color: var(--text); font-size: 0.875rem; font-family: inherit;
+      outline: none; resize: none; line-height: 1.5; max-height: 120px;
+      transition: border-color 0.2s;
+    }
+    #chat-input:focus { border-color: var(--accent); }
+    #chat-input::placeholder { color: var(--text-3); }
+    #btn-send {
+      padding: 11px 22px; border: none; border-radius: var(--radius-sm);
+      background: var(--accent); color: #fff;
+      font-size: 0.875rem; font-weight: 700; font-family: inherit;
+      cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    #btn-send:disabled { opacity: 0.35; cursor: not-allowed; }
+    #btn-send:not(:disabled):hover { opacity: 0.9; }
+    #btn-send:not(:disabled):active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">✦</div>
+    <span class="logo-text">Olanna Agent Platform</span>
+  </div>
+  <p>Talk or type — intelligent order management demo</p>
+</header>
+
+<!-- Agent / env selectors -->
+<div class="agent-selector">
+  <label for="demo-agent-select">Agent</label>
+  <select id="demo-agent-select">
+    <option value="DEMO_ORDER_MANAGEMENT" selected>📦 Order Management</option>
+  </select>
+  <label for="env-select" style="margin-left:8px">Env</label>
+  <select id="env-select" onchange="onEnvChange()" style="flex:0 0 130px">
+    <option value="local"  selected>🖥 Local</option>
+    <option value="remote">☁️ Remote</option>
+  </select>
+</div>
+
+<!-- Tab bar -->
+<div id="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('voice')">🎙 Voice</button>
+  <button class="tab-btn"        onclick="switchTab('chat')">💬 Chat</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     VOICE SECTION
+══════════════════════════════════════════════════════════════════════════ -->
+<div id="voice-section" class="section active">
+
+  <div id="ws-config">
+    <input id="ws-url" type="text" placeholder="ws://localhost:20020/ws/agent-demo-voice" />
+  </div>
+
+  <!-- Agent card -->
+  <div id="agent-card">
+    <div id="avatar-wrap">
+      <div class="ring hidden" id="ring1"></div>
+      <div class="ring hidden" id="ring2"></div>
+      <div class="ring hidden" id="ring3"></div>
+      <div id="avatar-icon">🤖</div>
+    </div>
+    <div class="agent-info">
+      <div id="agent-name">Order Management Agent</div>
+      <div id="agent-role">Powered by Olanna Agent Platform</div>
+    </div>
+    <div id="state-badge">
+      <div id="state-dot" class="idle"></div>
+      <span id="state-text">Press Call to start</span>
+    </div>
+    <div id="mic-level">
+      <div class="bar" id="b1" style="height:4px"></div>
+      <div class="bar" id="b2" style="height:4px"></div>
+      <div class="bar" id="b3" style="height:4px"></div>
+      <div class="bar" id="b4" style="height:4px"></div>
+      <div class="bar" id="b5" style="height:4px"></div>
+      <div class="bar" id="b6" style="height:4px"></div>
+      <div class="bar" id="b7" style="height:4px"></div>
+    </div>
+    <button id="btn-call" class="call" onclick="toggleCall()">📞 Start Call</button>
+  </div>
+
+  <!-- Conversation history (from DB) -->
+  <div class="history-panel" id="voice-history-panel" style="display:none">
+    <div class="history-header" onclick="toggleHistory('voice')">
+      <div class="history-header-left">
+        <span class="history-title">Session History</span>
+        <span class="history-session" id="voice-history-session"></span>
+      </div>
+      <span class="history-chevron" id="voice-history-chevron">▾</span>
+    </div>
+    <div class="history-body" id="voice-history-body"></div>
+  </div>
+
+  <!-- Live conversation log -->
+  <div id="voice-log">
+    <div class="bubble system">Press Start Call to begin your voice conversation.</div>
+  </div>
+
+  <!-- Demo data -->
+  <div class="card demo-data-panel">
+    <div class="card-title">Demo Orders</div>
+    <div class="order-row"><span class="order-id">#1001</span><span class="order-prod">Wireless Headphones Pro</span><span class="order-cust">Alice Johnson</span><span class="badge badge-SHIPPED">SHIPPED</span></div>
+    <div class="order-row"><span class="order-id">#1002</span><span class="order-prod">Smart Coffee Maker</span><span class="order-cust">Bob Smith</span><span class="badge badge-PROCESSING">PROCESSING</span></div>
+    <div class="order-row"><span class="order-id">#1003</span><span class="order-prod">Running Shoes Ultra ×2</span><span class="order-cust">Carol White</span><span class="badge badge-DELIVERED">DELIVERED</span></div>
+    <div class="order-row"><span class="order-id">#1004</span><span class="order-prod">Ergonomic Office Chair</span><span class="order-cust">David Lee</span><span class="badge badge-PENDING">PENDING</span></div>
+    <div class="order-row"><span class="order-id">#1006</span><span class="order-prod">Smart Watch Series X</span><span class="order-cust">Eva Martinez</span><span class="badge badge-SHIPPED">SHIPPED</span></div>
+    <div class="order-row"><span class="order-id">#1007</span><span class="order-prod">Bluetooth Speaker ×2</span><span class="order-cust">Bob Smith</span><span class="badge badge-CANCELLED">CANCELLED</span></div>
+    <div class="order-row"><span class="order-id">#1009</span><span class="order-prod">Yoga Mat Premium</span><span class="order-cust">Carol White</span><span class="badge badge-SHIPPED">SHIPPED</span></div>
+    <div class="order-row"><span class="order-id">#1011</span><span class="order-prod">Wireless Charging Pad ×2</span><span class="order-cust">Grace Kim</span><span class="badge badge-SHIPPED">SHIPPED</span></div>
+  </div>
+
+  <!-- Try saying -->
+  <div id="voice-suggestions">
+    <h4>Try saying…</h4>
+    <ul>
+      <li onclick="void(0)">"What's the status of order 1001?"</li>
+      <li>"Show me all orders for Alice Johnson."</li>
+      <li>"I'd like to cancel order 1002."</li>
+      <li>"What products do you have available?"</li>
+      <li>"Track my order 1009."</li>
+      <li>"Tell me about the Smart Watch."</li>
+    </ul>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     CHAT SECTION
+══════════════════════════════════════════════════════════════════════════ -->
+<div id="chat-section" class="section">
+
+  <!-- Conversation history (from DB) -->
+  <div class="history-panel" id="chat-history-panel">
+    <div class="history-header" onclick="toggleHistory('chat')">
+      <div class="history-header-left">
+        <span class="history-title">Conversation History</span>
+        <span class="history-session" id="chat-history-session"></span>
+      </div>
+      <span class="history-chevron" id="chat-history-chevron">▾</span>
+    </div>
+    <div class="history-body" id="chat-history-body">
+      <div class="history-empty">No history yet — start a conversation.</div>
+    </div>
+  </div>
+
+  <div id="chat-header">
+    <div id="chat-session-id">Session: —</div>
+    <button id="btn-new-chat" onclick="newChatSession()">+ New conversation</button>
+  </div>
+
+  <div id="chat-messages">
+    <div class="bubble system">Type a message or pick a suggestion below.</div>
+  </div>
+
+  <div id="chat-chips">
+    <div class="chip" onclick="chipSend(this)">Order status #1001</div>
+    <div class="chip" onclick="chipSend(this)">Track order #1009</div>
+    <div class="chip" onclick="chipSend(this)">All orders for Alice Johnson</div>
+    <div class="chip" onclick="chipSend(this)">Cancel order #1002</div>
+    <div class="chip" onclick="chipSend(this)">Show available products</div>
+    <div class="chip" onclick="chipSend(this)">Details on product P012</div>
+    <div class="chip" onclick="chipSend(this)">Order 1 Yoga Mat for John Doe, 10 Main St NY</div>
+    <div class="chip" onclick="chipSend(this)">All orders for Carol White</div>
+  </div>
+
+  <div id="chat-input-bar">
+    <textarea id="chat-input" rows="1" placeholder="Ask about orders, products, or place a new order…"></textarea>
+    <button id="btn-send" onclick="sendChat()">Send ↑</button>
+  </div>
+
+</div>
+
+<script>
+/* ── Tab switching ──────────────────────────────────────────────────────── */
+const tabBtns = document.querySelectorAll('.tab-btn');
+function switchTab(tab) {
+  document.getElementById('voice-section').classList.toggle('active', tab === 'voice');
+  document.getElementById('chat-section').classList.toggle('active', tab === 'chat');
+  tabBtns.forEach((b, i) => b.classList.toggle('active', (i === 0) === (tab === 'voice')));
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   VOICE TAB
+════════════════════════════════════════════════════════════════════════════ */
+const S = {
+  IDLE: 'idle', CONNECTING: 'connecting', LISTENING: 'listening',
+  CAPTURING: 'capturing', PROCESSING: 'processing', SPEAKING: 'speaking',
+};
+let appState = S.IDLE;
+let ws = null, sessionId = null;
+let micStream = null, audioCtx = null, analyserNode = null;
+let mediaRecorder = null, audioChunks = [], silenceTimer = null;
+let vadRunning = false, seqNum = 0;
+const VAD_SPEECH_THRESHOLD = 0.10;
+const VAD_SILENCE_MS       = 1800;
+const VAD_BARGE_IN_FRAMES  = 25;
+let   bargeInFrames        = 0;
+let audioQueue = [], isPlaying = false, currentAudioSource = null;
+
+const voiceLog  = document.getElementById('voice-log');
+const btnCall   = document.getElementById('btn-call');
+const stateDot  = document.getElementById('state-dot');
+const stateText = document.getElementById('state-text');
+const micLevel  = document.getElementById('mic-level');
+const bars      = [1,2,3,4,5,6,7].map(i => document.getElementById('b'+i));
+const rings     = ['ring1','ring2','ring3'].map(id => document.getElementById(id));
+
+function setState(s) {
+  appState = s;
+  stateDot.className = s;
+  const labels = {
+    [S.IDLE]:       'Press Call to start',
+    [S.CONNECTING]: 'Connecting…',
+    [S.LISTENING]:  'Listening — speak now',
+    [S.CAPTURING]:  'Recording…',
+    [S.PROCESSING]: 'Processing…',
+    [S.SPEAKING]:   'Agent responding…',
+  };
+  stateText.textContent = labels[s] || s;
+  micLevel.classList.toggle('active', s === S.CAPTURING);
+  rings.forEach(r => r.classList.toggle('hidden', s !== S.SPEAKING));
+  btnCall.textContent = s === S.IDLE ? '📞 Start Call' : '📵 End Call';
+  btnCall.className   = s === S.IDLE ? 'call' : 'hang';
+}
+
+async function toggleCall() {
+  if (appState === S.IDLE) await startCall(); else endCall();
+}
+
+async function startCall() {
+  setState(S.CONNECTING);
+  voiceLog.innerHTML = '';
+  try { await connectWs(); }
+  catch (e) { addVoiceBubble('error', `Connection failed: ${e.message}`); setState(S.IDLE); return; }
+  ws.send(JSON.stringify({
+    messageType: 'SESSION_START', timestamp: Date.now(),
+    payload: { agentType: getDemoAgentType() },
+  }));
+  try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); }
+  catch (e) { addVoiceBubble('error', `Microphone denied: ${e.message}`); ws && ws.close(); setState(S.IDLE); return; }
+  audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+  const source = audioCtx.createMediaStreamSource(micStream);
+  analyserNode = audioCtx.createAnalyser();
+  analyserNode.fftSize = 512; analyserNode.smoothingTimeConstant = 0.4;
+  source.connect(analyserNode);
+  seqNum = 0; vadRunning = true; setState(S.LISTENING); runVAD();
+}
+
+function endCall() {
+  vadRunning = false; stopCapturingClean();
+  micStream && (micStream.getTracks().forEach(t => t.stop()), micStream = null);
+  if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; analyserNode = null; }
+  audioQueue = []; isPlaying = false;
+  if (ws) { ws.onclose = null; ws.close(); ws = null; sessionId = null; }
+  stopHistoryPolling();
+  setState(S.IDLE); addVoiceBubble('system', 'Call ended.');
+}
+
+function runVAD() {
+  if (!vadRunning || !analyserNode) return;
+  if (appState === S.PROCESSING) { requestAnimationFrame(runVAD); return; }
+  const data = new Float32Array(analyserNode.frequencyBinCount);
+  analyserNode.getFloatTimeDomainData(data);
+  const rms = Math.sqrt(data.reduce((s, v) => s + v * v, 0) / data.length);
+  animateMicBars(rms);
+  if (rms > VAD_SPEECH_THRESHOLD) {
+    clearSilenceTimer();
+    if (appState === S.SPEAKING) {
+      bargeInFrames++;
+      if (bargeInFrames >= VAD_BARGE_IN_FRAMES) {
+        bargeInFrames = 0;
+        interruptAgent();
+        startCapturing();
+      }
+    } else {
+      bargeInFrames = 0;
+      if (appState === S.LISTENING) startCapturing();
+    }
+  } else {
+    bargeInFrames = 0;
+    if (appState === S.CAPTURING) {
+      if (!silenceTimer) silenceTimer = setTimeout(finishUtterance, VAD_SILENCE_MS);
+    }
+  }
+  requestAnimationFrame(runVAD);
+}
+function clearSilenceTimer() { if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; } }
+
+function startCapturing() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') return;
+  audioChunks = [];
+  const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  mediaRecorder = new MediaRecorder(micStream, mimeType ? { mimeType } : {});
+  mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+  mediaRecorder.start(250); setState(S.CAPTURING);
+}
+function stopCapturingClean() {
+  clearSilenceTimer();
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  mediaRecorder = null; audioChunks = [];
+}
+async function finishUtterance() {
+  clearSilenceTimer();
+  if (!mediaRecorder || mediaRecorder.state !== 'recording') { setState(S.LISTENING); return; }
+  setState(S.PROCESSING);
+  mediaRecorder.stop();
+  await new Promise(r => (mediaRecorder.onstop = r));
+  const chunks = [...audioChunks];
+  const mimeType = mediaRecorder ? mediaRecorder.mimeType : 'audio/webm';
+  mediaRecorder = null; audioChunks = [];
+  if (chunks.length === 0) { setState(S.LISTENING); return; }
+  if (!ws || ws.readyState !== WebSocket.OPEN) { addVoiceBubble('error', 'Connection lost.'); setState(S.IDLE); return; }
+  const blob = new Blob(chunks, { type: mimeType });
+  const b64  = arrayBufferToBase64(await blob.arrayBuffer());
+  ws.send(JSON.stringify({
+    messageType: 'AUDIO_FRAME', sessionId, timestamp: Date.now(),
+    payload: { sessionId, audioData: b64, format: 'webm', sampleRate: 16000, sequenceNumber: ++seqNum, isLastFrame: true },
+  }));
+}
+
+function connectWs() {
+  return new Promise((resolve, reject) => {
+    const url = document.getElementById('ws-url').value.trim() || `wss://apis.olanna.ai/ws/agent-demo-voice`;
+    try { ws = new WebSocket(url); } catch (e) { reject(new Error(`Invalid URL: ${e.message}`)); return; }
+    const timeout = setTimeout(() => { ws.onopen = ws.onerror = null; ws.close(); reject(new Error('Timed out')); }, 6000);
+    ws.onopen  = () => { clearTimeout(timeout); resolve(); };
+    ws.onerror = () => { clearTimeout(timeout); reject(new Error(`Cannot reach ${url}`)); };
+    ws.onclose = ev => { if (appState !== S.IDLE) { addVoiceBubble('error', `Disconnected (${ev.code})`); endCall(); } };
+    ws.onmessage = ev => { try { handleServerMsg(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
+  });
+}
+
+function handleServerMsg(msg) {
+  switch (msg.messageType) {
+    case 'SESSION_START':
+      sessionId = msg.sessionId;
+      const confirmedAgent = msg.payload?.agentType || getDemoAgentType();
+      addVoiceBubble('system', `Connected · ${sessionId.slice(0,8)}… · ${confirmedAgent.replace('DEMO_','').replace('_',' ')}`);
+      startHistoryPolling(sessionId, 'voice');
+      break;
+    case 'TRANSCRIPTION':
+      if (msg.payload?.text) addVoiceBubble('transcription', msg.payload.text);
+      break;
+    case 'AGENT_RESPONSE':
+      if (msg.payload?.responseText) addVoiceBubble('agent', msg.payload.responseText);
+      break;
+    case 'AUDIO_RESPONSE_START':
+      setState(S.SPEAKING); audioQueue = []; isPlaying = false;
+      break;
+    case 'AUDIO_RESPONSE':
+      if (msg.payload?.audioData) queueAudio(msg.payload.audioData);
+      break;
+    case 'AUDIO_RESPONSE_END':
+      if (!isPlaying && audioQueue.length === 0 && appState !== S.CAPTURING) {
+        if (appState === S.SPEAKING || appState === S.PROCESSING) setState(S.LISTENING);
+      }
+      break;
+    case 'INTERRUPT': break;
+    case 'ERROR':
+      addVoiceBubble('error', `Error: ${msg.error}`);
+      if (appState === S.PROCESSING || appState === S.SPEAKING) setState(S.LISTENING);
+      break;
+  }
+}
+
+function queueAudio(b64) { audioQueue.push(b64); if (!isPlaying) playNext(); }
+async function playNext() {
+  if (audioQueue.length === 0) { isPlaying = false; currentAudioSource = null; if (appState === S.SPEAKING) setState(S.LISTENING); return; }
+  isPlaying = true;
+  const b64 = audioQueue.shift();
+  try {
+    if (!audioCtx) audioCtx = new AudioContext();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const decoded = await audioCtx.decodeAudioData(bytes.buffer);
+    const src = audioCtx.createBufferSource();
+    currentAudioSource = src;
+    src.buffer = decoded; src.connect(audioCtx.destination);
+    src.onended = () => { currentAudioSource = null; playNext(); };
+    src.start();
+  } catch (e) { console.error('Audio error:', e); currentAudioSource = null; playNext(); }
+}
+
+function interruptAgent() {
+  bargeInFrames = 0;
+  if (currentAudioSource) { try { currentAudioSource.stop(); } catch (e) {} currentAudioSource = null; }
+  audioQueue = []; isPlaying = false;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ messageType: 'INTERRUPT', sessionId, timestamp: Date.now() }));
+  }
+  addVoiceBubble('system', 'Interrupted — listening…');
+}
+
+function animateMicBars(rms) {
+  if (appState !== S.CAPTURING) return;
+  const scale = Math.min(rms / 0.06, 1);
+  bars.forEach((bar, i) => { const s = 1 - Math.abs(i-3)/4; bar.style.height = `${4 + Math.round(s*scale*18)}px`; });
+}
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer); let bin = ''; const C = 8192;
+  for (let i = 0; i < bytes.length; i += C) bin += String.fromCharCode(...bytes.subarray(i, i+C));
+  return btoa(bin);
+}
+function addVoiceBubble(type, text) {
+  const d = document.createElement('div');
+  d.className = `bubble ${type}`;
+  d.textContent = text;
+  voiceLog.appendChild(d);
+  voiceLog.scrollTop = voiceLog.scrollHeight;
+}
+function getDemoAgentType() { return document.getElementById('demo-agent-select').value; }
+
+document.getElementById('ws-url').value = getEnvConfig().wsUrl;
+
+/* ════════════════════════════════════════════════════════════════════════════
+   CHAT TAB
+════════════════════════════════════════════════════════════════════════════ */
+const chatMessages = document.getElementById('chat-messages');
+const chatInput    = document.getElementById('chat-input');
+const btnSend      = document.getElementById('btn-send');
+let chatSessionId  = null;
+let chatBusy       = false;
+
+function newChatSession() {
+  chatSessionId = null;
+  chatMessages.innerHTML = '<div class="bubble system">New conversation started.</div>';
+  document.getElementById('chat-session-id').textContent = 'Session: —';
+  document.getElementById('chat-history-body').innerHTML = '<div class="history-empty">No history yet — start a conversation.</div>';
+  document.getElementById('chat-history-session').textContent = '';
+}
+function initChatSession() {
+  if (!chatSessionId) {
+    chatSessionId = 'chat-' + Math.random().toString(36).slice(2, 11);
+    document.getElementById('chat-session-id').textContent = `Session: ${chatSessionId.slice(0,12)}…`;
+  }
+}
+function chipSend(el) { chatInput.value = el.textContent; sendChat(); }
+
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+chatInput.addEventListener('input', () => {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
+});
+
+async function sendChat() {
+  const text = chatInput.value.trim();
+  if (!text || chatBusy) return;
+  initChatSession();
+  chatInput.value = ''; chatInput.style.height = 'auto';
+  addChatBubble('user', text);
+  showTyping();
+  chatBusy = true; btnSend.disabled = true;
+  try {
+    const res = await fetch(`${getEnvConfig().agentBase}/api/v1/demo/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: chatSessionId,
+        agentType: getDemoAgentType(),
+        userInput: text,
+        outputFormat: 'JSON',
+        includeConversationHistory: true,
+      }),
+    });
+    hideTyping();
+    if (!res.ok) { addChatBubble('error', `Server error ${res.status}: ${res.statusText}`); return; }
+    const result = await res.json();
+    if (!result.success) { addChatBubble('error', result.message || 'Request failed.'); return; }
+    const responseText = result.data?.responseText;
+    if (!responseText) { addChatBubble('error', 'Empty response from agent.'); return; }
+    try {
+      const structured = JSON.parse(responseText);
+      renderStructuredResponse(structured);
+    } catch {
+      addChatBubble('agent', responseText);
+    }
+  } catch (e) {
+    hideTyping();
+    addChatBubble('error', `Network error: ${e.message}`);
+  } finally {
+    chatBusy = false; btnSend.disabled = false; chatInput.focus();
+    loadHistory(chatSessionId, 'chat');
+  }
+}
+
+/* ── Structured response renderer ─────────────────────────────────────── */
+function renderStructuredResponse(resp) {
+  if (!resp) { addChatBubble('agent', 'No response received.'); return; }
+  if (resp.message) addChatBubble('agent', resp.message);
+  const type = (resp.actionType || '').toUpperCase();
+  if (resp.order && (type === 'ORDER_STATUS' || type === 'ORDER_TRACKING')) renderOrderDetailCard(resp.order);
+  if (resp.orders && resp.orders.length > 0 && type === 'ORDER_HISTORY') renderOrderListCard(resp.orders);
+  if (resp.products && resp.products.length > 0 && (type === 'PRODUCT_LIST' || type === 'PRODUCT_DETAIL')) renderProductGridCard(resp.products);
+  if (resp.placement && type === 'ORDER_PLACED') renderPlacementCard(resp.placement);
+  if (resp.cancellation && type === 'ORDER_CANCELLED') renderCancellationCard(resp.cancellation);
+}
+
+function renderOrderDetailCard(order) {
+  const card = el('div', 'resp-card');
+  card.innerHTML = `
+    <div class="resp-card-header"><span>Order Details</span><span>${order.orderId ? '#'+order.orderId : ''}</span></div>
+    <div class="resp-card-body">
+      <div class="order-detail-header">
+        ${order.orderId ? `<span class="order-detail-id">#${order.orderId}</span>` : ''}
+        <span class="order-detail-product">${esc(order.productName||'—')}</span>
+        ${statusBadge(order.status)}
+      </div>
+      ${order.quantity>1 ? row('Quantity', order.quantity+' units') : ''}
+      ${order.customerName ? row('Customer', order.customerName) : ''}
+      ${order.orderDate ? row('Order date', order.orderDate) : ''}
+      ${order.estimatedDelivery ? row('Est. delivery', order.estimatedDelivery) : ''}
+      ${order.trackingNumber ? row('Tracking', order.trackingNumber) : ''}
+      ${order.shippingAddress ? row('Ship to', order.shippingAddress) : ''}
+      ${order.totalAmount!=null ? `<div class="order-detail-row"><span class="order-detail-label">Total</span><strong>$${order.totalAmount.toFixed(2)}</strong></div>` : ''}
+    </div>`;
+  appendCard(card);
+}
+
+function renderOrderListCard(orders) {
+  const card = el('div', 'resp-card');
+  const rows = orders.map(o => `
+    <div class="order-list-item">
+      <span class="oli-id">#${esc(o.orderId)}</span>
+      <span class="oli-product">${esc(o.productName)}${o.quantity>1?' ×'+o.quantity:''}</span>
+      <span class="oli-date">${esc(o.orderDate||'')}</span>
+      <span class="oli-total">${o.totalAmount!=null?'$'+o.totalAmount.toFixed(2):''}</span>
+      ${statusBadge(o.status)}
+    </div>`).join('');
+  card.innerHTML = `
+    <div class="resp-card-header"><span>Order History</span><span>${orders.length} orders</span></div>
+    <div class="resp-card-body">${rows}</div>`;
+  appendCard(card);
+}
+
+function renderProductGridCard(products) {
+  const card = el('div', 'resp-card');
+  const items = products.map(p => {
+    const stockCls = p.inStock===false ? 'badge-stock-out' : (p.stockLevel < 5 ? 'badge-stock-low' : 'badge-stock-ok');
+    const stockTxt = p.inStock===false ? 'Out of stock' : (p.stockLevel!=null ? `${p.stockLevel} in stock` : 'In stock');
+    return `<div class="product-item">
+      ${p.productId ? `<span class="product-item-id">${esc(p.productId)}</span>` : ''}
+      <span class="product-item-name">${esc(p.name||p.productName||'—')}</span>
+      ${p.category ? `<span class="product-item-cat">${esc(p.category)}</span>` : ''}
+      ${p.price!=null ? `<span class="product-item-price">$${p.price.toFixed(2)}</span>` : ''}
+      <span class="product-item-stock badge ${stockCls}">${stockTxt}</span>
+      ${p.description ? `<span class="product-item-desc">${esc(p.description)}</span>` : ''}
+    </div>`;
+  }).join('');
+  card.innerHTML = `
+    <div class="resp-card-header"><span>Products</span><span>${products.length} found</span></div>
+    <div class="resp-card-body"><div class="product-grid">${items}</div></div>`;
+  appendCard(card);
+}
+
+function renderPlacementCard(p) {
+  const card = el('div', 'confirm-card success');
+  card.innerHTML = `
+    <div class="confirm-card-header">✓ Order Placed</div>
+    <div class="confirm-card-body">
+      ${p.orderId ? `<div><strong>#${esc(p.orderId)}</strong></div>` : ''}
+      ${p.productName ? `<div>${esc(p.productName)}${p.quantity>1?' ×'+p.quantity:''}</div>` : ''}
+      ${p.totalAmount!=null ? `<div>Total: <strong>$${p.totalAmount.toFixed(2)}</strong></div>` : ''}
+      ${p.estimatedDelivery ? `<div>Estimated delivery: ${esc(p.estimatedDelivery)}</div>` : ''}
+    </div>`;
+  appendCard(card);
+}
+
+function renderCancellationCard(c) {
+  const ok = c.success !== false;
+  const card = el('div', `confirm-card ${ok?'success':'failure'}`);
+  card.innerHTML = `
+    <div class="confirm-card-header">${ok?'✓ Order Cancelled':'✗ Cancellation Failed'}</div>
+    <div class="confirm-card-body">
+      ${c.orderId ? `<div>Order <strong>#${esc(c.orderId)}</strong></div>` : ''}
+      ${c.reason ? `<div>${esc(c.reason)}</div>` : ''}
+      ${c.refundAmount!=null ? `<div>Refund: <strong>$${c.refundAmount.toFixed(2)}</strong></div>` : ''}
+    </div>`;
+  appendCard(card);
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ENVIRONMENT CONFIG
+════════════════════════════════════════════════════════════════════════════ */
+function getEnvConfig() {
+  const isRemote = document.getElementById('env-select').value === 'remote';
+  if (isRemote) {
+    return {
+      messagingBase: 'https://apis.olanna.ai',
+      agentBase:     'https://apis.olanna.ai',
+      wsUrl:         'wss://apis.olanna.ai/ws/agent-demo-voice',
+    };
+  }
+  const proto   = location.protocol;
+  const host    = location.hostname;
+  const wsp     = proto === 'https:' ? 'wss' : 'ws';
+  return {
+    messagingBase: `${proto}//${host}:20020`,
+    agentBase:     `${proto}//${host}:20019`,
+    wsUrl:         `${wsp}://${host}:20020/ws/agent-demo-voice`,
+  };
+}
+function onEnvChange() {
+  document.getElementById('ws-url').value = getEnvConfig().wsUrl;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   CONVERSATION HISTORY
+════════════════════════════════════════════════════════════════════════════ */
+
+async function loadHistory(sessionId, tab) {
+  if (!sessionId) return;
+  try {
+    const res = await fetch(`${getEnvConfig().messagingBase}/api/v1/conversations/${sessionId}/messages`);
+    if (!res.ok) return;
+    const result = await res.json();
+    if (!result.success) return;
+    renderHistory(result.data || [], sessionId, tab);
+  } catch (e) {
+    console.warn('Could not load history:', e.message);
+  }
+}
+
+function renderHistory(messages, sessionId, tab) {
+  const body    = document.getElementById(`${tab}-history-body`);
+  const panel   = document.getElementById(`${tab}-history-panel`);
+  const sessEl  = document.getElementById(`${tab}-history-session`);
+
+  if (sessEl) sessEl.textContent = sessionId ? sessionId.slice(0, 12) + '…' : '';
+  if (panel)  panel.style.display = '';
+
+  if (!messages.length) {
+    body.innerHTML = '<div class="history-empty">No stored messages for this session.</div>';
+    return;
+  }
+
+  body.innerHTML = messages.map(m => {
+    const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    const speaker = m.speaker === 'user' ? 'YOU' : 'AGENT';
+    return `<div class="history-msg">
+      <span class="history-msg-speaker ${m.speaker}">${speaker}</span>
+      <span class="history-msg-text">${esc(m.message)}</span>
+      <span class="history-msg-time">${time}</span>
+    </div>`;
+  }).join('');
+}
+
+function toggleHistory(tab) {
+  const body    = document.getElementById(`${tab}-history-body`);
+  const chevron = document.getElementById(`${tab}-history-chevron`);
+  const open    = body.classList.toggle('open');
+  chevron.classList.toggle('open', open);
+}
+
+// Auto-refresh history every 5 seconds when a session is active
+let historyInterval = null;
+function startHistoryPolling(sessionId, tab) {
+  stopHistoryPolling();
+  loadHistory(sessionId, tab);
+  historyInterval = setInterval(() => loadHistory(sessionId, tab), 5000);
+}
+function stopHistoryPolling() {
+  if (historyInterval) { clearInterval(historyInterval); historyInterval = null; }
+}
+
+/* ── Helpers ───────────────────────────────────────────────────────────── */
+function addChatBubble(type, text) {
+  const d = el('div', `bubble ${type}`);
+  d.textContent = text;
+  appendCard(d);
+}
+function showTyping() {
+  const t = el('div', 'typing-indicator'); t.id = 'typing';
+  t.innerHTML = '<span></span><span></span><span></span>';
+  chatMessages.appendChild(t); chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+function hideTyping() { const t = document.getElementById('typing'); if (t) t.remove(); }
+function appendCard(node) { chatMessages.appendChild(node); chatMessages.scrollTop = chatMessages.scrollHeight; }
+function el(tag, cls) { const e = document.createElement(tag); e.className = cls; return e; }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function statusBadge(s) { return s ? `<span class="badge badge-${s}">${s}</span>` : ''; }
+function row(label, val) { return `<div class="order-detail-row"><span class="order-detail-label">${label}</span>${esc(val)}</div>`; }
+</script>
+</body>
+</html>

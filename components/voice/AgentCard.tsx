@@ -4,7 +4,11 @@ import { VoiceState } from '@/lib/types';
 
 interface AgentCardProps {
   state: VoiceState;
+  isMuted: boolean;
+  isPaused: boolean;
   onToggleCall: () => void;
+  onToggleMute: () => void;
+  onTogglePause: () => void;
 }
 
 const STATE_CONFIG: Record<
@@ -43,11 +47,28 @@ const STATE_CONFIG: Record<
   },
 };
 
-export function AgentCard({ state, onToggleCall }: AgentCardProps) {
-  const { dotColor, animation, label } = STATE_CONFIG[state];
+export function AgentCard({ state, isMuted, isPaused, onToggleCall, onToggleMute, onTogglePause }: AgentCardProps) {
+  const { dotColor: baseDotColor, animation: baseAnimation, label: baseLabel } = STATE_CONFIG[state];
   const isIdle = state === VoiceState.IDLE;
   const isSpeaking = state === VoiceState.SPEAKING;
   const isCapturing = state === VoiceState.CAPTURING;
+
+  // Override state badge when muted or paused
+  const dotColor = isPaused && isSpeaking
+    ? 'bg-[var(--yellow)]'
+    : isMuted && !isIdle
+      ? 'bg-[var(--red)]'
+      : baseDotColor;
+  const animation = isPaused && isSpeaking
+    ? ''
+    : isMuted && !isIdle
+      ? ''
+      : baseAnimation;
+  const label = isPaused && isSpeaking
+    ? 'Paused'
+    : isMuted && !isIdle
+      ? 'Muted \u2014 mic off'
+      : baseLabel;
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius)] px-6 pt-8 pb-7 flex flex-col items-center gap-[18px] relative overflow-hidden">
@@ -144,6 +165,75 @@ export function AgentCard({ state, onToggleCall }: AgentCardProps) {
           100% { height: calc(4px + var(--bar-scale, 0.5) * 18px); }
         }
       `}</style>
+
+      {/* Mute / Pause controls */}
+      {!isIdle && (
+        <div className="flex items-center gap-3 z-[1]">
+          {/* Mute button */}
+          <button
+            onClick={onToggleMute}
+            aria-label={isMuted ? 'Unmute' : 'Mute'}
+            className="w-12 h-12 rounded-full flex items-center justify-center border transition-colors duration-150 cursor-pointer"
+            style={{
+              background: isMuted
+                ? 'rgba(239, 68, 68, 0.15)'
+                : 'var(--surface2)',
+              borderColor: isMuted
+                ? 'rgba(239, 68, 68, 0.4)'
+                : 'var(--border)',
+            }}
+          >
+            {isMuted ? (
+              /* Mic-slash icon */
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--red, #ef4444)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="1" y1="1" x2="23" y2="23" />
+                <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" />
+                <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2c0 .76-.13 1.49-.35 2.17" />
+                <line x1="12" y1="19" x2="12" y2="23" />
+                <line x1="8" y1="23" x2="16" y2="23" />
+              </svg>
+            ) : (
+              /* Mic icon */
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="1" width="6" height="12" rx="3" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="23" />
+                <line x1="8" y1="23" x2="16" y2="23" />
+              </svg>
+            )}
+          </button>
+
+          {/* Pause button — only when agent is speaking */}
+          {isSpeaking && (
+            <button
+              onClick={onTogglePause}
+              aria-label={isPaused ? 'Resume' : 'Pause'}
+              className="w-12 h-12 rounded-full flex items-center justify-center border transition-colors duration-150 cursor-pointer"
+              style={{
+                background: isPaused
+                  ? 'rgba(234, 179, 8, 0.15)'
+                  : 'var(--surface2)',
+                borderColor: isPaused
+                  ? 'rgba(234, 179, 8, 0.4)'
+                  : 'var(--border)',
+              }}
+            >
+              {isPaused ? (
+                /* Play icon */
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--yellow, #eab308)" stroke="none">
+                  <polygon points="6,3 20,12 6,21" />
+                </svg>
+              ) : (
+                /* Pause icon */
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--text-2)" stroke="none">
+                  <rect x="5" y="3" width="5" height="18" rx="1" />
+                  <rect x="14" y="3" width="5" height="18" rx="1" />
+                </svg>
+              )}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Call button */}
       <button

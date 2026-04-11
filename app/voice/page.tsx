@@ -30,6 +30,10 @@ export default function VoicePage() {
   const setState = useVoiceStore((s) => s.setState);
   const addBubble = useVoiceStore((s) => s.addBubble);
   const clearLog = useVoiceStore((s) => s.clearLog);
+  const isMuted = useVoiceStore((s) => s.isMuted);
+  const isPaused = useVoiceStore((s) => s.isPaused);
+  const toggleMute = useVoiceStore((s) => s.toggleMute);
+  const togglePause = useVoiceStore((s) => s.togglePause);
   const resetStore = useVoiceStore((s) => s.reset);
 
   // Connection toggle
@@ -48,7 +52,7 @@ export default function VoicePage() {
   const audioChunksRef = useRef<Blob[]>([]);
 
   // Audio playback
-  const { queueAudio, interrupt, reset: resetPlayback, isPlaying, queueLength } =
+  const { queueAudio, interrupt, reset: resetPlayback, pause: pausePlayback, resume: resumePlayback, isPlaying, queueLength } =
     useAudioPlayback();
 
   // Voice connection
@@ -192,9 +196,15 @@ export default function VoicePage() {
     runVADRef.current = () => {
       if (!vadRunningRef.current || !analyserRef.current) return;
 
-      const currentState = useVoiceStore.getState().state;
+      const { state: currentState, isMuted: muted, isPaused: paused } = useVoiceStore.getState();
 
       if (currentState === VoiceState.PROCESSING) {
+        requestAnimationFrame(runVAD);
+        return;
+      }
+
+      // Skip all speech detection while muted
+      if (muted) {
         requestAnimationFrame(runVAD);
         return;
       }
@@ -209,11 +219,16 @@ export default function VoicePage() {
       if (rms > VAD_SPEECH_THRESHOLD) {
         clearSilenceTimer();
         if (currentState === VoiceState.SPEAKING) {
-          bargeInFramesRef.current += 1;
-          if (bargeInFramesRef.current >= VAD_BARGE_IN_FRAMES) {
+          // Don't count barge-in frames while playback is paused
+          if (paused) {
             bargeInFramesRef.current = 0;
-            interruptAgent();
-            startCapturing();
+          } else {
+            bargeInFramesRef.current += 1;
+            if (bargeInFramesRef.current >= VAD_BARGE_IN_FRAMES) {
+              bargeInFramesRef.current = 0;
+              interruptAgent();
+              startCapturing();
+            }
           }
         } else {
           bargeInFramesRef.current = 0;
@@ -234,6 +249,32 @@ export default function VoicePage() {
     };
   }, [clearSilenceTimer, interruptAgent, startCapturing, finishUtterance, runVAD]);
 
+  // ── Mute: abort capture if muted mid-recording ──────────────────────
+  useEffect(() => {
+    if (isMuted && voiceState === VoiceState.CAPTURING) {
+      stopCapturingClean();
+      setState(VoiceState.LISTENING);
+      addBubble('system', 'Muted \u2014 recording discarded');
+    }
+  }, [isMuted, voiceState, stopCapturingClean, setState, addBubble]);
+
+  // ── Pause: sync with audio playback ─────────────────────────────────
+  useEffect(() => {
+    if (isPaused) {
+      pausePlayback();
+    } else {
+      resumePlayback();
+    }
+  }, [isPaused, pausePlayback, resumePlayback]);
+
+  // ── Auto-resume if state leaves SPEAKING while paused ───────────────
+  useEffect(() => {
+    if (isPaused && voiceState !== VoiceState.SPEAKING) {
+      resumePlayback();
+      useVoiceStore.getState().togglePause();
+    }
+  }, [voiceState, isPaused, resumePlayback]);
+
   // ── Toggle call ──────────────────────────────────────────────────────
 
   const toggleCall = useCallback(async () => {
@@ -241,6 +282,7 @@ export default function VoicePage() {
       // End call
       vadRunningRef.current = false;
       stopCapturingClean();
+      resumePlayback(); // ensure AudioContext is running before teardown
 
       if (micStreamRef.current) {
         micStreamRef.current.getTracks().forEach((t) => t.stop());
@@ -304,6 +346,7 @@ export default function VoicePage() {
   }, [
     voiceState,
     stopCapturingClean,
+    resumePlayback,
     interrupt,
     resetStore,
     addBubble,
@@ -328,7 +371,14 @@ export default function VoicePage() {
 
   return (
     <>
-      <AgentCard state={voiceState} onToggleCall={toggleCall} />
+      <AgentCard
+        state={voiceState}
+        isMuted={isMuted}
+        isPaused={isPaused}
+        onToggleCall={toggleCall}
+        onToggleMute={toggleMute}
+        onTogglePause={togglePause}
+      />
 
       {sessionId && (
         <HistoryPanel

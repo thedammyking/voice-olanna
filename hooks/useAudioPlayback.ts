@@ -9,8 +9,11 @@ export function useAudioPlayback() {
   const queueRef = useRef<string[]>([]);
   const currentSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const isPlayingRef = useRef(false);
+  const isPausedRef = useRef(false);
 
   const playNext = useCallback(async () => {
+    if (isPausedRef.current) return;
+
     if (queueRef.current.length === 0) {
       isPlayingRef.current = false;
       currentSourceRef.current = null;
@@ -65,6 +68,7 @@ export function useAudioPlayback() {
   const reset = useCallback(() => {
     queueRef.current = [];
     isPlayingRef.current = false;
+    isPausedRef.current = false;
   }, []);
 
   const interrupt = useCallback(() => {
@@ -77,6 +81,24 @@ export function useAudioPlayback() {
     }
     reset();
   }, [reset]);
+
+  const pause = useCallback(() => {
+    isPausedRef.current = true;
+    if (audioCtxRef.current?.state === 'running') {
+      audioCtxRef.current.suspend();
+    }
+  }, []);
+
+  const resume = useCallback(() => {
+    isPausedRef.current = false;
+    if (audioCtxRef.current?.state === 'suspended') {
+      audioCtxRef.current.resume();
+    }
+    // If current source finished while paused but queue has items, continue
+    if (!currentSourceRef.current && queueRef.current.length > 0) {
+      playNext();
+    }
+  }, [playNext]);
 
   useEffect(() => {
     return () => {
@@ -91,6 +113,8 @@ export function useAudioPlayback() {
     queueAudio,
     reset,
     interrupt,
+    pause,
+    resume,
     get isPlaying() {
       return isPlayingRef.current;
     },

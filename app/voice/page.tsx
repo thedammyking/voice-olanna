@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { ReadyState } from 'react-use-websocket';
 import { VoiceState } from '@/lib/types';
 import type { HistoryMessage } from '@/lib/types';
 import { getEnvConfig } from '@/lib/env-config';
@@ -14,14 +15,18 @@ import { AgentCard } from '@/components/voice/AgentCard';
 import { VoiceLog } from '@/components/voice/VoiceLog';
 import { DemoOrders } from '@/components/voice/DemoOrders';
 import { VoiceSuggestions } from '@/components/voice/VoiceSuggestions';
+import { WsUrlInput } from '@/components/voice/WsUrlInput';
 import { HistoryPanel } from '@/components/shared/HistoryPanel';
 
 const VAD_SPEECH_THRESHOLD = 0.10;
 const VAD_SILENCE_MS = 1800;
-const VAD_BARGE_IN_FRAMES = 25;
+const VAD_BARGE_IN_FRAMES = 8;
+const VAD_BARGE_IN_THRESHOLD = 0.15;
+const CONNECT_TIMEOUT_MS = 6000;
 
 export default function VoicePage() {
-  const { wsUrl, messagingBase } = getEnvConfig();
+  const { messagingBase } = getEnvConfig();
+  const [wsUrl, setWsUrl] = useState(() => getEnvConfig().wsUrl);
 
   // Voice store
   const voiceState = useVoiceStore((s) => s.state);
@@ -50,13 +55,14 @@ export default function VoicePage() {
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bargeInFramesRef = useRef(0);
   const audioChunksRef = useRef<Blob[]>([]);
+  const connectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Audio playback
   const { queueAudio, interrupt, reset: resetPlayback, pause: pausePlayback, resume: resumePlayback, isPlaying, queueLength } =
     useAudioPlayback();
 
   // Voice connection
-  const { sendJsonMessage } = useVoiceConnection(wsUrl, connectionEnabled, {
+  const { sendJsonMessage, readyState, markUserClosed } = useVoiceConnection(wsUrl, connectionEnabled, {
     onAudioChunk: queueAudio,
     onAudioStart: resetPlayback,
     onAudioEnd: () => {
@@ -216,7 +222,11 @@ export default function VoicePage() {
         data.reduce((sum, v) => sum + v * v, 0) / data.length,
       );
 
-      if (rms > VAD_SPEECH_THRESHOLD) {
+      const threshold = currentState === VoiceState.SPEAKING
+        ? VAD_BARGE_IN_THRESHOLD
+        : VAD_SPEECH_THRESHOLD;
+
+      if (rms > threshold) {
         clearSilenceTimer();
         if (currentState === VoiceState.SPEAKING) {
           // Don't count barge-in frames while playback is paused
@@ -275,14 +285,19 @@ export default function VoicePage() {
     }
   }, [voiceState, isPaused, resumePlayback]);
 
-  // ── Toggle call ──────────────────────────────────────────────────────
+  // ── Teardown helper (shared by End Call + connect-timeout failure) ──
 
-  const toggleCall = useCallback(async () => {
-    if (voiceState !== VoiceState.IDLE) {
-      // End call
+  const teardownCall = useCallback(
+    (bubble: { type: 'system' | 'error'; text: string }) => {
       vadRunningRef.current = false;
+
+      if (connectTimeoutRef.current) {
+        clearTimeout(connectTimeoutRef.current);
+        connectTimeoutRef.current = null;
+      }
+
       stopCapturingClean();
-      resumePlayback(); // ensure AudioContext is running before teardown
+      resumePlayback(); // ensure AudioContext isn't suspended before close
 
       if (micStreamRef.current) {
         micStreamRef.current.getTracks().forEach((t) => t.stop());
@@ -295,10 +310,28 @@ export default function VoicePage() {
         analyserRef.current = null;
       }
 
+      // Suppress the hook's "Disconnected" bubble — this close is intentional.
+      markUserClosed();
       setConnectionEnabled(false);
       interrupt();
       resetStore();
-      addBubble('system', 'Call ended.');
+      addBubble(bubble.type, bubble.text);
+    },
+    [
+      stopCapturingClean,
+      resumePlayback,
+      markUserClosed,
+      interrupt,
+      resetStore,
+      addBubble,
+    ],
+  );
+
+  // ── Toggle call ──────────────────────────────────────────────────────
+
+  const toggleCall = useCallback(async () => {
+    if (voiceState !== VoiceState.IDLE) {
+      teardownCall({ type: 'system', text: 'Call ended.' });
       return;
     }
 
@@ -339,21 +372,33 @@ export default function VoicePage() {
     // Enable WebSocket connection
     setConnectionEnabled(true);
 
+    // Fail the call if the WS doesn't reach OPEN within CONNECT_TIMEOUT_MS.
+    // Cleared by the readyState effect below as soon as the socket opens.
+    connectTimeoutRef.current = setTimeout(() => {
+      connectTimeoutRef.current = null;
+      teardownCall({ type: 'error', text: 'Connection timed out' });
+    }, CONNECT_TIMEOUT_MS);
+
     // Start VAD loop
     vadRunningRef.current = true;
     setState(VoiceState.LISTENING);
     requestAnimationFrame(runVAD);
   }, [
     voiceState,
-    stopCapturingClean,
-    resumePlayback,
-    interrupt,
-    resetStore,
+    teardownCall,
     addBubble,
     setState,
     clearLog,
     runVAD,
   ]);
+
+  // ── Cancel connect-timeout once WS is open ──────────────────────────
+  useEffect(() => {
+    if (readyState === ReadyState.OPEN && connectTimeoutRef.current) {
+      clearTimeout(connectTimeoutRef.current);
+      connectTimeoutRef.current = null;
+    }
+  }, [readyState]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -371,6 +416,12 @@ export default function VoicePage() {
 
   return (
     <>
+      <WsUrlInput
+        value={wsUrl}
+        onChange={setWsUrl}
+        disabled={voiceState !== VoiceState.IDLE}
+      />
+
       <AgentCard
         state={voiceState}
         isMuted={isMuted}

@@ -6,15 +6,55 @@ import { useVoiceStore } from '@/stores/voice-store';
 
 export function useAudioPlayback() {
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const queueRef = useRef<string[]>([]);
+  const rawQueueRef = useRef<string[]>([]);
+  const decodedQueueRef = useRef<AudioBuffer[]>([]);
   const currentSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const isPlayingRef = useRef(false);
   const isPausedRef = useRef(false);
+  const isDecodingRef = useRef(false);
+
+  const getOrCreateCtx = useCallback(async () => {
+    if (!audioCtxRef.current) {
+      audioCtxRef.current = new AudioContext();
+    }
+    if (audioCtxRef.current.state === 'suspended') {
+      await audioCtxRef.current.resume();
+    }
+    return audioCtxRef.current;
+  }, []);
+
+  const preDecodeNext = useCallback(async () => {
+    if (isDecodingRef.current || rawQueueRef.current.length === 0) return;
+
+    isDecodingRef.current = true;
+    const b64 = rawQueueRef.current.shift()!;
+
+    try {
+      const ctx = await getOrCreateCtx();
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const decoded = await ctx.decodeAudioData(bytes.buffer.slice(0) as ArrayBuffer);
+      decodedQueueRef.current.push(decoded);
+    } catch (e) {
+      console.error('Pre-decode error:', e);
+    }
+
+    isDecodingRef.current = false;
+
+    // Keep draining the raw queue
+    if (rawQueueRef.current.length > 0) {
+      preDecodeNext();
+    }
+  }, [getOrCreateCtx]);
 
   const playNext = useCallback(async () => {
     if (isPausedRef.current) return;
 
-    if (queueRef.current.length === 0) {
+    if (decodedQueueRef.current.length === 0) {
+      // Raw chunks still being decoded — wait briefly
+      if (rawQueueRef.current.length > 0 || isDecodingRef.current) {
+        setTimeout(() => playNext(), 10);
+        return;
+      }
       isPlayingRef.current = false;
       currentSourceRef.current = null;
       const { state, setState } = useVoiceStore.getState();
@@ -25,50 +65,52 @@ export function useAudioPlayback() {
     }
 
     isPlayingRef.current = true;
-    const b64 = queueRef.current.shift()!;
+    const buffer = decodedQueueRef.current.shift()!;
 
     try {
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioContext();
-      }
-      if (audioCtxRef.current.state === 'suspended') {
-        await audioCtxRef.current.resume();
-      }
-
-      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      const decoded = await audioCtxRef.current.decodeAudioData(
-        bytes.buffer as ArrayBuffer,
-      );
-      const src = audioCtxRef.current.createBufferSource();
+      const ctx = await getOrCreateCtx();
+      const src = ctx.createBufferSource();
       currentSourceRef.current = src;
-      src.buffer = decoded;
-      src.connect(audioCtxRef.current.destination);
+      src.buffer = buffer;
+      src.connect(ctx.destination);
       src.onended = () => {
         currentSourceRef.current = null;
         playNext();
       };
       src.start();
     } catch (e) {
-      console.error('Audio error:', e);
+      console.error('Playback error:', e);
       currentSourceRef.current = null;
       playNext();
     }
-  }, []);
+  }, [getOrCreateCtx]);
 
   const queueAudio = useCallback(
     (base64: string) => {
-      queueRef.current.push(base64);
+      rawQueueRef.current.push(base64);
+      preDecodeNext();
+
       if (!isPlayingRef.current) {
-        playNext();
+        // Wait for first decode to finish, then start playback
+        const startWhenReady = () => {
+          if (decodedQueueRef.current.length > 0) {
+            playNext();
+          } else if (rawQueueRef.current.length > 0 || isDecodingRef.current) {
+            setTimeout(startWhenReady, 10);
+          }
+        };
+        startWhenReady();
       }
     },
-    [playNext],
+    [playNext, preDecodeNext],
   );
 
   const reset = useCallback(() => {
-    queueRef.current = [];
+    rawQueueRef.current = [];
+    decodedQueueRef.current = [];
     isPlayingRef.current = false;
     isPausedRef.current = false;
+    isDecodingRef.current = false;
   }, []);
 
   const interrupt = useCallback(() => {
@@ -94,8 +136,7 @@ export function useAudioPlayback() {
     if (audioCtxRef.current?.state === 'suspended') {
       audioCtxRef.current.resume();
     }
-    // If current source finished while paused but queue has items, continue
-    if (!currentSourceRef.current && queueRef.current.length > 0) {
+    if (!currentSourceRef.current && (decodedQueueRef.current.length > 0 || rawQueueRef.current.length > 0)) {
       playNext();
     }
   }, [playNext]);
@@ -119,7 +160,7 @@ export function useAudioPlayback() {
       return isPlayingRef.current;
     },
     get queueLength() {
-      return queueRef.current.length;
+      return rawQueueRef.current.length + decodedQueueRef.current.length;
     },
   };
 }

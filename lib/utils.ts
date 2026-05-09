@@ -7,3 +7,16 @@ export function arrayBufferToBase64(buffer: ArrayBuffer): string {
   }
   return btoa(bin);
 }
+
+/** Non-blocking base64 encoding via FileReader — avoids main-thread jank for larger buffers. */
+export function arrayBufferToBase64Async(buffer: ArrayBuffer): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = reader.result as string;
+      resolve(dataUrl.split(',')[1]);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(new Blob([buffer]));
+  });
+}

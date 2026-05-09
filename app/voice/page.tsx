@@ -12,6 +12,7 @@ import { encodeWav } from '@/lib/wav-encoder';
 import { useVoiceStore } from '@/stores/voice-store';
 import { useVoiceConnection } from '@/hooks/useVoiceConnection';
 import { useAudioPlayback } from '@/hooks/useAudioPlayback';
+import { useMicAnalyser } from '@/hooks/useMicAnalyser';
 import { AgentCard } from '@/components/voice/AgentCard';
 import { VoiceLog } from '@/components/voice/VoiceLog';
 import { DemoOrders } from '@/components/voice/DemoOrders';
@@ -53,9 +54,14 @@ export default function VoicePage() {
     reset: resetPlayback,
     pause: pausePlayback,
     resume: resumePlayback,
+    analyserRef: ttsAnalyserRef,
     isPlaying,
     queueLength,
   } = useAudioPlayback();
+
+  // Mic analyser — parallel getUserMedia for visualization only.
+  // Runs whenever the call is active and not muted.
+  const micAnalyserRef = useMicAnalyser(connectionEnabled, isMuted);
 
   // Voice connection
   const { sendJsonMessage, readyState, markUserClosed } = useVoiceConnection(
@@ -327,6 +333,8 @@ export default function VoicePage() {
         state={voiceState}
         isMuted={isMuted}
         isPaused={isPaused}
+        micAnalyserRef={micAnalyserRef}
+        ttsAnalyserRef={ttsAnalyserRef}
         onToggleCall={toggleCall}
         onToggleMute={toggleMute}
         onTogglePause={togglePause}

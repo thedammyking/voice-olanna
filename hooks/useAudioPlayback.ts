@@ -6,6 +6,7 @@ import { useVoiceStore } from '@/stores/voice-store';
 
 export function useAudioPlayback() {
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
   const rawQueueRef = useRef<string[]>([]);
   const decodedQueueRef = useRef<AudioBuffer[]>([]);
   const currentSourceRef = useRef<AudioBufferSourceNode | null>(null);
@@ -16,6 +17,11 @@ export function useAudioPlayback() {
   const getOrCreateCtx = useCallback(async () => {
     if (!audioCtxRef.current) {
       audioCtxRef.current = new AudioContext();
+      const analyser = audioCtxRef.current.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.7;
+      analyser.connect(audioCtxRef.current.destination);
+      analyserRef.current = analyser;
     }
     if (audioCtxRef.current.state === 'suspended') {
       await audioCtxRef.current.resume();
@@ -72,7 +78,8 @@ export function useAudioPlayback() {
       const src = ctx.createBufferSource();
       currentSourceRef.current = src;
       src.buffer = buffer;
-      src.connect(ctx.destination);
+      // Route through the analyser so visualizers can read TTS frequency data.
+      src.connect(analyserRef.current ?? ctx.destination);
       src.onended = () => {
         currentSourceRef.current = null;
         playNext();
@@ -147,6 +154,7 @@ export function useAudioPlayback() {
         audioCtxRef.current.close();
         audioCtxRef.current = null;
       }
+      analyserRef.current = null;
     };
   }, []);
 
@@ -156,6 +164,7 @@ export function useAudioPlayback() {
     interrupt,
     pause,
     resume,
+    analyserRef,
     get isPlaying() {
       return isPlayingRef.current;
     },

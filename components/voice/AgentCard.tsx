@@ -1,11 +1,15 @@
 'use client';
 
+import { type RefObject } from 'react';
 import { VoiceState } from '@/lib/types';
+import { FrequencyBars } from './FrequencyBars';
 
 interface AgentCardProps {
   state: VoiceState;
   isMuted: boolean;
   isPaused: boolean;
+  micAnalyserRef: RefObject<AnalyserNode | null>;
+  ttsAnalyserRef: RefObject<AnalyserNode | null>;
   onToggleCall: () => void;
   onToggleMute: () => void;
   onTogglePause: () => void;
@@ -47,7 +51,16 @@ const STATE_CONFIG: Record<
   },
 };
 
-export function AgentCard({ state, isMuted, isPaused, onToggleCall, onToggleMute, onTogglePause }: AgentCardProps) {
+export function AgentCard({
+  state,
+  isMuted,
+  isPaused,
+  micAnalyserRef,
+  ttsAnalyserRef,
+  onToggleCall,
+  onToggleMute,
+  onTogglePause,
+}: AgentCardProps) {
   const { dotColor: baseDotColor, animation: baseAnimation, label: baseLabel } = STATE_CONFIG[state];
   const isIdle = state === VoiceState.IDLE;
   const isSpeaking = state === VoiceState.SPEAKING;
@@ -83,20 +96,6 @@ export function AgentCard({ state, isMuted, isPaused, onToggleCall, onToggleMute
 
       {/* Avatar */}
       <div className="relative w-24 h-24 flex items-center justify-center">
-        {/* Rings — visible only when SPEAKING */}
-        {[0, 0.8, 1.6].map((delay, i) => (
-          <div
-            key={i}
-            className="absolute w-[84px] h-[84px] rounded-full"
-            style={{
-              border: '1.5px solid rgba(99,102,241,0.3)',
-              animation: isSpeaking
-                ? `expandRing 2.4s ease-out ${delay}s infinite`
-                : 'none',
-              display: isSpeaking ? 'block' : 'none',
-            }}
-          />
-        ))}
         {/* Avatar circle */}
         <div
           className="w-[76px] h-[76px] rounded-full flex items-center justify-content-center text-[2rem] z-[1] relative"
@@ -133,38 +132,26 @@ export function AgentCard({ state, isMuted, isPaused, onToggleCall, onToggleMute
         <span>{label}</span>
       </div>
 
-      {/* Mic level bars — visible only when CAPTURING */}
+      {/* Frequency bars — mic when CAPTURING, TTS when SPEAKING */}
       <div
-        className="flex items-end gap-[3px] h-[22px] z-[1]"
-        style={{ visibility: isCapturing ? 'visible' : 'hidden' }}
+        className="h-[22px] z-[1]"
+        style={{ visibility: isCapturing || isSpeaking ? 'visible' : 'hidden' }}
       >
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => {
-          // Parabolic scale centered at index 3
-          const s = 1 - Math.abs(i - 3) / 4;
-          return (
-            <div
-              key={i}
-              className="w-[3px] rounded-sm bg-[var(--red)]"
-              style={{
-                height: isCapturing ? undefined : '4px',
-                animation: isCapturing
-                  ? `micPulse ${0.3 + i * 0.08}s ease-in-out infinite alternate`
-                  : 'none',
-                // Use CSS custom property for individual bar scaling
-                ['--bar-scale' as string]: s,
-              }}
-            />
-          );
-        })}
+        {isCapturing && (
+          <FrequencyBars
+            analyserRef={micAnalyserRef}
+            active={isCapturing}
+            color="var(--red)"
+          />
+        )}
+        {isSpeaking && (
+          <FrequencyBars
+            analyserRef={ttsAnalyserRef}
+            active={isSpeaking}
+            color="#7c3aed"
+          />
+        )}
       </div>
-
-      {/* Inline style for mic pulse keyframes */}
-      <style>{`
-        @keyframes micPulse {
-          0%   { height: 4px; }
-          100% { height: calc(4px + var(--bar-scale, 0.5) * 18px); }
-        }
-      `}</style>
 
       {/* Mute / Pause controls */}
       {!isIdle && (
